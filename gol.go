@@ -199,61 +199,111 @@ loop:
 	return ticks, cnts, endReason
 }
 
-func HunterStep(ctx context.Context, u *model.Universe, sp model.SeedPair, hr *model.HuntResult) error {
-	hare := u.Clone()
-	hare.NextState()
-	cycle := false
-	spaceShip := false
-	ticks := 0
-	u.CountLiveCells()
-	hare.CountLiveCells()
-	for {
-		if ctx.Err() != nil {
-			return ctx.Err()
+func normalizePattern(u *model.Universe) (uint32, uint32, []uint8) {
+	minX, minY := u.Width, u.Height
+	var maxX, maxY uint32
+	found := false
+
+	for y := range u.Height {
+		for x := range u.Width {
+			if u.Current[y*u.Width+x] != 0 {
+				found = true
+				if x < minX {
+					minX = x
+				}
+				if x > maxX {
+					maxX = x
+				}
+				if y < minY {
+					minY = y
+				}
+				if y > maxY {
+					maxY = y
+				}
+			}
 		}
+	}
+	if !found {
+		return 0, 0, nil
+	}
+	boxW := maxX - minX + 1
+	boxH := maxY - minY + 1
+	pat := make([]uint8, boxW*boxH)
+	for y := minY; y <= maxY; y++ {
+		for x := minX; x <= maxX; x++ {
+			pat[(y-minY)*boxW+(x-minX)] = u.Current[y*u.Width+x]
+		}
+	}
+	return minX, minY, pat
+}
+
+func HunterStep(ctx context.Context, u *model.Universe, sp model.SeedPair, hr *model.HuntResult) error {
+	u.CountLiveCells()
+	if u.LiveCount == 0 {
+		hr.Ticks = 0
+		hr.StabilizeAs = model.DieHard
+		return nil
+	}
+
+	initial := u.Clone()
+	hare := u.Clone()
+
+	cycle := false
+	ticks := 0
+
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+
+		ticks++
+		u.NextState()
+		hare.NextState()
+		hare.NextState()
+
+		if u.LiveCount == 0 && hare.LiveCount == 0 {
+			hr.Ticks = ticks
+			hr.StabilizeAs = model.DieHard
+			return nil
+		}
+
 		if slices.Equal(hare.Current, u.Current) {
 			cycle = true
 			break
 		}
-		if hare.Centroid() == u.Centroid() {
-			spaceShip = true
-			break
-		}
-		ticks++
-		u.NextState()
-		hare.NextState()
-		if u.LiveCount == 0 && hare.LiveCount == 0 {
+		ux, uy, uPat := normalizePattern(u)
+		hx, hy, hPat := normalizePattern(&hare)
+		if len(uPat) > 0 && (ux != hx || uy != hy) && slices.Equal(uPat, hPat) {
 			hr.Ticks = ticks
-			hr.StabilizeAs = model.DieHard
+			hr.StabilizeAs = model.Spaceship
+			return nil
 		}
 	}
-	if spaceShip {
-		fmt.Println("space")
-		hr.Ticks = ticks
-		hr.StabilizeAs = model.Spaceship
-		return nil
-	}
+
 	if cycle {
-		// find starting cycle (set one universe to the origin again)
-		org := model.InitRandomGrid(sp, u.Width, u.Height, 0.48)
+		// find starting cycle index mu (set one universe to the origin again)
+		tortoise := initial
 		start := 0
-		for !slices.Equal(org.Current, u.Current) {
+		for !slices.Equal(tortoise.Current, u.Current) {
 			start++
-			org.NextState()
+			tortoise.NextState()
 		}
 		hr.Ticks = start
-		org.NextState()
+
+		// length of the cycle
+		probe := tortoise.Clone()
+		probe.NextState()
 		cycleLen := 1
-		for !slices.Equal(org.Current, hare.Current) {
+		for !slices.Equal(tortoise.Current, probe.Current) {
 			cycleLen++
-			org.NextState()
+			probe.NextState()
 		}
+
 		if cycleLen == 1 {
 			hr.StabilizeAs = model.StillLife
 		} else {
 			hr.StabilizeAs = model.Oscillator
 		}
-		fmt.Printf("cycle len %d\n", cycleLen)
 	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return ctxErr
@@ -268,7 +318,7 @@ func HunterWoker(ctx context.Context, rule uint32) <-chan model.HuntResult {
 			Seed1: rand.Uint64(),
 			Seed2: rand.Uint64(),
 		}
-		u := model.InitRandomGrid(sp, 50, rand.Uint32N(1000), 0.48)
+		u := model.InitRandomGrid(sp, 50, rand.Uint32N(300)+50, 0.48)
 		u.Rule = rule
 		log.Println(u.Width, u.Height)
 		var hr model.HuntResult
