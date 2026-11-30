@@ -19,6 +19,8 @@ func createConfigsTable(ctx context.Context, db *sql.DB) error {
 			height INTEGER,
 			rule INTEGER,
 			initial_hash INTEGER,
+			seed1 INTEGER,
+			seed2 INTEGER,
 
 			UNIQUE (rule, initial_hash)
 		)`,
@@ -92,7 +94,7 @@ func InitDB(ctx context.Context, db *sql.DB) error {
 	if err != nil {
 		return fmt.Errorf("failed pragma q: %v\n", err)
 	}
-	fmt.Printf("synchronous = %d\n", syncFlag)
+	log.Printf("synchronous = %d\n", syncFlag)
 	_, err = db.ExecContext(ctx, `PRAGMA synchronous=NORMAL;`)
 	if err != nil {
 		return fmt.Errorf("failed pragma: %v\n", err)
