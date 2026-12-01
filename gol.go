@@ -314,6 +314,8 @@ func HunterStep(ctx context.Context, u *model.Universe, sp model.SeedPair, hr *m
 func HunterWoker(ctx context.Context, rule uint32) <-chan model.HuntResult {
 	result := make(chan model.HuntResult)
 	go func() {
+		ctxTimeout, stop := context.WithTimeout(ctx, time.Second*20)
+		defer stop()
 		sp := model.SeedPair{
 			Seed1: rand.Uint64(),
 			Seed2: rand.Uint64(),
@@ -323,9 +325,9 @@ func HunterWoker(ctx context.Context, rule uint32) <-chan model.HuntResult {
 		log.Println(u.Width, u.Height)
 		var hr model.HuntResult
 		hr.Sp = sp
-		err := HunterStep(ctx, &u, sp, &hr)
+		err := HunterStep(ctxTimeout, &u, sp, &hr)
 		if err != nil {
-			if errors.Is(err, context.DeadlineExceeded) {
+			if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 				hr.StabilizeAs = model.Unclassified
 			}
 		}
@@ -419,9 +421,9 @@ func hunt(rule uint32) {
 	n := 10
 	channels := make([]<-chan model.HuntResult, n)
 	for i := range n {
-		ctx, stop := context.WithTimeout(context.Background(), time.Second*20)
+		sigCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 		defer stop()
-		channels[i] = HunterWoker(ctx, rule)
+		channels[i] = HunterWoker(sigCtx, rule)
 	}
 	c := fanIn(channels...)
 
