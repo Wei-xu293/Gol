@@ -71,6 +71,19 @@ func createSavesTable(ctx context.Context, db *sql.DB) error {
 	return err
 }
 
+func createDiscoveriesTable(ctx context.Context, db *sql.DB) error {
+	_, err := db.ExecContext(ctx,
+		`CREATE TABLE IF NOT EXISTS discoveries (
+			seed1 INTEGER,
+			seed2 INTEGER,
+			width INTEGER,
+			height INTEGER,
+			rule INTEGER,
+			end_reason VARCHAR(20)
+		);`)
+	return err
+}
+
 func InitDB(ctx context.Context, db *sql.DB) error {
 	if err := createConfigsTable(ctx, db); err != nil {
 		return err
@@ -82,6 +95,9 @@ func InitDB(ctx context.Context, db *sql.DB) error {
 		return err
 	}
 	if err := createTicksTable(ctx, db); err != nil {
+		return err
+	}
+	if err := createDiscoveriesTable(ctx, db); err != nil {
 		return err
 	}
 

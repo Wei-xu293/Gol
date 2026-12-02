@@ -78,6 +78,21 @@ type HuntResult struct {
 	StabilizeAs Stabilization
 }
 
+func (s Stabilization) String() string {
+	switch s {
+	case StillLife:
+		return "Still Life"
+	case Oscillator:
+		return "Oscillator"
+	case Spaceship:
+		return "Spaceship"
+	case DieHard:
+		return "Die Hard"
+	default:
+		return "Unclassified"
+	}
+}
+
 var dirs = [8][2]int{
 	{-1, -1}, {-1, 0}, {-1, 1},
 	{0, -1}, {0, 1},
