@@ -2,8 +2,6 @@
 
 A terminal implementation of Conway's Game of Life (and Life-like cellular automata) with built-in SQLite telemetry, snapshot persistence, and state-cycle detection, built with the Go standard library and pure-Go SQLite (`modernc.org/sqlite`).
 
-## Architecture & Design
-
 - **Contiguous 1D Memory:** Represents the 2D board as a flat `[]uint8` slice in row-major order (`y*Width + x`) for CPU cache locality.
 - **Double Buffering:** Swaps pre-allocated `Current` and `Next` slices each tick to keep the simulation loop allocation-free.
 - **Bitwise Rule Engine:** Evaluates state transitions via a hexadecimal bitmask (`0x1808` for Conway's **B3/S23**) instead of branching `if/else` chains.
@@ -49,7 +47,7 @@ Rules are encoded in an 18-bit integer where bit positions correspond to neighbo
 - [x] SQLite schema and batched telemetry persistence (`configs`, `runs`, `ticks`, `saves`)
 - [x] Subcommand CLI router (`save`, `load`, `list`, `stats`, `delete`) and `-cycle` detection
 - [x] Package modularization (`model`, `store`, `bench`) and WAL/synchronous benchmark suite
-- [ ] Concurrent Headless Hunter: Multi-goroutine worker pool to hunt for long-lived Methuselah seeds and interesting 18-bit rules, saving record-breaking Frame 0 snapshots to SQLite
+- [ ] Concurrent Headless Hunter: Multi-goroutine worker pool to hunt for long-lived Methuselah seeds and interesting 18-bit rules, saving record-breaking snapshots to SQLite
 - [ ] Video & Image Pipeline: Export headless runs as binary `.ppm` frame sequences and invoke `ffmpeg` via `os/exec` (or encode animated GIFs via `image/gif`) to visualize large grids beyond terminal limits
 - [ ] Langton's Ant: Autonomous 2D agent with composite state-vector cycle detection
 - [ ] CLI flags (`flag` package) for grid dimensions, tick speed, and rule masks

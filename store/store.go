@@ -74,11 +74,13 @@ func createSavesTable(ctx context.Context, db *sql.DB) error {
 func createDiscoveriesTable(ctx context.Context, db *sql.DB) error {
 	_, err := db.ExecContext(ctx,
 		`CREATE TABLE IF NOT EXISTS discoveries (
+		    id INTEGER PRIMARY KEY AUTOINCREMENT,
 			seed1 INTEGER,
 			seed2 INTEGER,
 			width INTEGER,
 			height INTEGER,
 			rule INTEGER,
+			ticks, INTEGER,
 			end_reason VARCHAR(20)
 		);`)
 	return err
@@ -218,6 +220,27 @@ func DeleteSaveByName(ctx context.Context, db *sql.DB, name string) error {
 	}
 	log.Printf("Rows affected %d\n", rows)
 	return nil
+}
+
+func SaveDiscovery(ctx context.Context, db *sql.DB, u *model.Universe, hr model.HuntResult) error {
+	result, err := db.ExecContext(ctx,
+		`INSERT INTO discoveries (seed1, seed2, width, height, rule, ticks, end_reason) 
+		VALUES (?, ?, ?, ?, ?, ?, ?);`,
+		hr.Sp.Seed1, hr.Sp.Seed2, u.Width, u.Height, u.Rule, hr.Ticks, hr.StabilizeAs.String())
+
+	if err != nil {
+		return err
+	}
+
+	rows, err := result.RowsAffected()
+	if err == nil && rows == 1 {
+		log.Printf("Successfully saved a discovery: %s", time.Now())
+	}
+	return err
+}
+
+func LoadDiscovery(ctx context.Context, db *sql.DB, id int) {
+
 }
 
 func TicksData(ctx context.Context, db *sql.DB) (model.TicksInfo, error) {

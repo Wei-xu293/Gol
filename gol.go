@@ -534,7 +534,7 @@ func main() {
 		case "hunt":
 			hunt(0x1848)
 			return
-		case "vis":
+		case "vis": // somewhat unrelated right now, but it's a quadtree in raylib
 			visualize.View()
 			return
 		default:
